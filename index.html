@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dawnline – your daily journal, goals and habits</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2fa;--card:#fff;--tx:#141b3a;--mut:#5d668c;--line:#d9dff0;--dawn:#e8890c;--sea:#0f9d92;--inp:#f4f6fc;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1230;--card:#171e47;--tx:#eaedfb;--mut:#9aa4d0;--line:#2a3366;--dawn:#ffb35c;--sea:#4fd1c5;--inp:#111739;color-scheme:dark}}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--tx);font:16px/1.55 Figtree,system-ui,sans-serif;padding-bottom:84px}
+h1,h2,h3{font-family:'Bricolage Grotesque',Figtree,sans-serif;font-weight:700;line-height:1.2}
+main{max-width:680px;margin:0 auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center;max-width:680px;margin:0 auto;padding:14px 16px 0}
+.logo{font:700 20px 'Bricolage Grotesque',sans-serif}.logo i{color:var(--dawn);font-style:normal}
+.pill{border:1px solid var(--line);background:var(--card);color:var(--tx);border-radius:99px;padding:6px 12px;font:500 13px Figtree;cursor:pointer}
+.stat{font-size:12px;color:var(--mut);text-align:right;max-width:680px;margin:0 auto;padding:2px 16px}
+.hero{background:linear-gradient(180deg,#141c4d 0%,#27337a 55%,#d9774a 100%);color:#fff;border-radius:22px;padding:20px 20px 0;overflow:hidden;position:relative;margin-bottom:14px}
+.hero h2{font-size:24px}.hero p{opacity:.85;font-size:14px;margin-top:4px;max-width:70%}
+.hero svg{display:block;margin:0 0 0 auto;margin-top:-34px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.card h3{font-size:17px;margin-bottom:8px}.sub{color:var(--mut);font-size:14px}
+.coach{border-left:5px solid var(--dawn);border-radius:6px 16px 16px 6px}
+.coach b{color:var(--dawn)}
+input,textarea,select{width:100%;background:var(--inp);color:var(--tx);border:1px solid var(--line);border-radius:12px;padding:11px 12px;font:inherit;margin-top:8px}
+textarea{min-height:84px;resize:vertical}
+:focus-visible{outline:3px solid var(--sea);outline-offset:2px}
+.btn{background:var(--dawn);color:#1a1405;border:0;border-radius:12px;padding:11px 16px;font:600 15px Figtree;cursor:pointer;margin-top:10px}
+.btn.alt{background:transparent;color:var(--tx);border:1px solid var(--line)}
+.row{display:flex;align-items:center;gap:12px}.row.sp{justify-content:space-between}
+.emo{display:flex;gap:6px;margin-top:6px}
+.emo button{flex:1;font-size:24px;padding:8px 0;border-radius:12px;border:2px solid transparent;background:var(--inp);cursor:pointer}
+.emo button.on{border-color:var(--sea);background:color-mix(in srgb,var(--sea) 18%,var(--inp))}
+.chk{width:30px;height:30px;border-radius:50%;border:2px solid var(--mut);background:none;flex:none;cursor:pointer;color:#fff;font-size:16px;line-height:1}
+.chk.on{background:var(--sea);border-color:var(--sea)}
+.item{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line)}
+.item:first-of-type{border-top:0}.item.done span{text-decoration:line-through;color:var(--mut)}
+.item span{flex:1}.x{background:none;border:0;color:var(--mut);cursor:pointer;font-size:18px}
+.dots{display:flex;gap:4px}.dots i{width:9px;height:9px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--sea)}
+.bar{height:9px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:6px}.bar b{display:block;height:100%;border-radius:9px}
+.tag{font-size:12px;border-radius:99px;padding:2px 10px;color:#14193a;font-weight:600}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;max-width:130px;background:none;border:0;color:var(--mut);font:600 12px Figtree;padding:6px;cursor:pointer;border-radius:12px}
+nav button span{display:block;font-size:20px}nav button.on{color:var(--tx);background:var(--inp)}
+.bars{display:flex;align-items:flex-end;gap:5px;height:80px}.bars i{flex:1;border-radius:5px 5px 0 0;background:var(--sea);opacity:.85}
+.mini{display:flex;gap:8px}.mini input{margin-top:0}
+</style>
+</head>
+<body>
+<header><div class="logo">Dawn<i>line</i></div><button class="pill" id="conn" data-a="connect">Connect Google Drive</button></header>
+<div class="stat" id="stat"></div>
+<main id="app"></main>
+<nav id="nav"></nav>
+<script src="https://accounts.google.com/gsi/client" async defer onload="gisReady()"></script>
+<script>
+// 1) Paste your Google OAuth Web Client ID here (see setup steps).
+const CLIENT_ID='YOUR_CLIENT_ID.apps.googleusercontent.com';
+const FILE='dawnline-data.json';
+const AREAS={Health:['#5fd18a','🌿'],Mind:['#7aa7ff','🧠'],Career:['#ffb35c','🚀'],Money:['#e6c35c','💰'],Relationships:['#f08fa6','💞'],Purpose:['#b794f6','🧭'],Joy:['#4fd1c5','☀️']};
+const MOODS=['😞','😕','😐','🙂','😄'];
+// One rotating prompt per weekday, drawn from evidence-based practices.
+const PROMPTS=[
+['Best possible self','Picture your life one year from now, if things went well. What does an ordinary day look like? (Research on this exercise links it to higher optimism.)'],
+['WOOP plan','What do you most want this week? What inner obstacle could get in the way? Write an if-then plan: "If ___ happens, I will ___."'],
+['Deep gratitude','Who helped you recently, and what did it make possible? Thinking about the person, not just the thing, makes gratitude stick.'],
+['Stoic sort','What is in your control today? What is not? Write one action for the first list and release the second.'],
+['Kinder reframe','Write a thought that stressed you. Then write a version that is just as true, but kinder and more useful.'],
+['Strengths spotting','When did you feel most like yourself this week? Which strength were you using?'],
+['Values check','Did your time this week match what you say matters? Name one small change for next week.']];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const dstr=d=>{d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const ago=n=>{const d=new Date();d.setDate(d.getDate()-n);return dstr(d)};
+const uid=()=>Math.random().toString(36).slice(2,9);
+let S;try{S=JSON.parse(localStorage.getItem('dl')||'null')}catch(e){}
+S=S||{goals:[],habits:[],days:{},updated:0};
+let V='today',FORM=false,tok=null,fid=null,timer,client;
+const D=()=>S.days[dstr()]||(S.days[dstr()]={g:['','','']});
+
+/* ---------- progress logic ---------- */
+function rate(h){const since=Math.max(1,Math.min(30,Math.round((Date.now()-new Date(h.created))/864e5)+1));let n=0;for(let i=0;i<since;i++)if(h.log[ago(i)])n++;return n/since}
+function streak(h){let i=h.log[ago(0)]?0:1,n=0;while(h.log[ago(i)]){n++;i++}return n}
+function prog(g){const st=g.steps.length?g.steps.filter(s=>s.done).length/g.steps.length:null;const hs=S.habits.filter(h=>h.goalId==g.id);const hr=hs.length?hs.reduce((a,h)=>a+rate(h),0)/hs.length:null;
+ if(st!==null&&hr!==null)return .7*st+.3*hr;return st??hr??0}
+
+/* ---------- storage + Google Drive ---------- */
+function setStat(t){$('#stat').textContent=t;$('#conn').textContent=tok?'Drive connected':'Connect Google Drive'}
+function save(){S.updated=Date.now();localStorage.setItem('dl',JSON.stringify(S));clearTimeout(timer);if(tok){setStat('Syncing…');timer=setTimeout(push,1500)}else setStat('Saved on this device')}
+async function api(url,o={}){const r=await fetch(url,{...o,headers:{Authorization:'Bearer '+tok,...(o.headers||{})}});if(r.status==401){tok=null;setStat('Session ended. Tap Connect Google Drive.');throw 0}if(!r.ok)throw 0;return r}
+async function pull(){const q=encodeURIComponent(`name='${FILE}' and trashed=false`);
+ const j=await(await api(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)`)).json();
+ if(j.files.length){fid=j.files[0].id;const r=await(await api(`https://www.googleapis.com/drive/v3/files/${fid}?alt=media`)).json();
+  if((r.updated||0)>S.updated){S=r;localStorage.setItem('dl',JSON.stringify(S))}else await push()}else await push()}
+async function push(){if(!tok)return;try{const body=JSON.stringify(S);
+ if(fid)await api(`https://www.googleapis.com/upload/drive/v3/files/${fid}?uploadType=media`,{method:'PATCH',headers:{'Content-Type':'application/json'},body});
+ else{const b='dl'+uid();const m=`--${b}\r\nContent-Type: application/json\r\n\r\n${JSON.stringify({name:FILE,mimeType:'application/json'})}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${b}--`;
+  fid=(await(await api('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:m})).json()).id}
+ setStat('Saved to your Google Drive ✓')}catch(e){setStat('Sync failed. Your entries are safe on this device and will retry.')}}
+function connect(){if(!window.google)return alert('Google sign-in is still loading. Try again in a moment.');
+ client=client||google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:'https://www.googleapis.com/auth/drive.file',
+ callback:async r=>{if(r.error)return setStat('Not connected.');tok=r.access_token;localStorage.setItem('dlc','1');setStat('Connecting…');
+  try{await pull();render();setStat('Saved to your Google Drive ✓')}catch(e){setStat('Could not reach Drive.')}
+  setTimeout(()=>client.requestAccessToken({prompt:''}),3300000)}});
+ client.requestAccessToken({prompt:''})}
+function gisReady(){if(localStorage.getItem('dlc')&&CLIENT_ID[0]!='Y')try{connect()}catch(e){}}
+
+/* ---------- ui pieces ---------- */
+function ring(p,c,sz=58){return `<svg width="${sz}" height="${sz}" viewBox="0 0 56 56" role="img" aria-label="${Math.round(p*100)} percent"><circle cx="28" cy="28" r="22" fill="none" stroke="var(--line)" stroke-width="6"/><circle cx="28" cy="28" r="22" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${138.2*p} 138.2" transform="rotate(-90 28 28)"/><text x="28" y="32" text-anchor="middle" font-size="12" font-weight="700" fill="var(--tx)">${Math.round(p*100)}%</text></svg>`}
+const chk=(on,a,v,g='')=>`<button class="chk ${on?'on':''}" data-a="${a}" data-v="${v}" data-g="${g}" aria-pressed="${!!on}" aria-label="toggle">${on?'✓':''}</button>`;
+function sun(p){const x=30+p*240,y=70-Math.sin(p*Math.PI)*50;return `<svg width="300" height="90" viewBox="0 0 300 90" aria-hidden="true"><path d="M30 70 Q150 -30 270 70" fill="none" stroke="#fff" stroke-opacity=".35" stroke-dasharray="3 5"/><circle cx="${x}" cy="${y}" r="13" fill="#ffd27a"/><rect y="70" width="300" height="20" fill="#0d1230" fill-opacity=".55"/></svg>`}
+
+const views={
+today(){const d=D(),t=new Date(),pr=PROMPTS[t.getDay()],h=t.getHours();
+ const hd=S.habits.filter(x=>x.log[dstr()]).length,hp=S.habits.length?hd/S.habits.length:0;
+ const next=S.goals.map(g=>({g,s:g.steps.find(s=>!s.done)})).filter(x=>x.s);
+ return `<div class="hero"><h2>${h<12?'Good morning':h<18?'Good afternoon':'Good evening'}</h2><p>${S.habits.length?`${hd} of ${S.habits.length} habits done. The sun rises as you do.`:'Add a habit and watch the sun rise with your day.'}</p>${sun(hp)}</div>
+ ${CLIENT_ID[0]=='Y'?'<div class="card sub">Setup needed: add your Google Client ID in the file to enable Drive saving. Until then, entries stay on this device.</div>':''}
+ <div class="card coach"><h3><b>Today’s practice:</b> ${pr[0]}</h3><p class="sub">${pr[1]}</p><textarea data-k="reflect" placeholder="Write freely. Nobody grades this.">${esc(d.reflect)}</textarea></div>
+ <div class="card"><h3>How are you arriving?</h3><div class="sub">Mood</div><div class="emo">${MOODS.map((e,i)=>`<button class="${d.mood==i+1?'on':''}" data-a="mood" data-v="${i+1}" aria-label="mood ${i+1}">${e}</button>`).join('')}</div>
+ <div class="sub" style="margin-top:10px">Energy</div><div class="emo">${['🪫','🔋','⚡','🔥','🚀'].map((e,i)=>`<button class="${d.energy==i+1?'on':''}" data-a="energy" data-v="${i+1}" aria-label="energy ${i+1}">${e}</button>`).join('')}</div>
+ <input data-k="intent" placeholder="The one thing that would make today a success" value="${esc(d.intent)}"></div>
+ <div class="card"><h3>Habits</h3>${S.habits.length?S.habits.map(x=>`<div class="item ${x.log[dstr()]?'done':''}">${chk(x.log[dstr()],'habit',x.id)}<span>${esc(x.title)}</span><small class="sub">${streak(x)} day streak</small></div>`).join(''):'<p class="sub">No habits yet. Start with one that takes under two minutes. Tiny habits survive bad days.</p>'}</div>
+ <div class="card"><h3>Next small steps</h3>${next.length?next.map(({g,s})=>`<div class="item">${chk(0,'step',s.id,g.id)}<span>${esc(s.t)}<br><small class="sub">${esc(g.title)}</small></span></div>`).join(''):'<p class="sub">Create a goal with steps and its next step shows up here.</p>'}</div>
+ <div class="card"><h3>Three good things</h3><p class="sub">Noticing what went right trains attention toward what is working.</p>${[0,1,2].map(i=>`<input data-k="g${i}" placeholder="${i+1}." value="${esc(d.g[i])}">`).join('')}</div>
+ <div class="card"><h3>Evening review</h3><input data-k="win" placeholder="One win today, however small" value="${esc(d.win)}"><input data-k="lesson" placeholder="One thing I learned or would do differently" value="${esc(d.lesson)}"></div>`},
+
+goals(){return `<div class="row sp" style="margin-bottom:12px"><h2>Goals</h2><button class="btn" style="margin:0" data-a="newgoal">${FORM?'Close':'New goal'}</button></div>
+ ${FORM?`<div class="card"><h3>Start a goal</h3><input id="gt" placeholder="What do you want? Be specific."><select id="ga">${Object.keys(AREAS).map(a=>`<option>${a}</option>`).join('')}</select><input id="gw" placeholder="Why does this matter to you?"><input id="gd" type="date" aria-label="Target date"><button class="btn" data-a="addgoal">Save goal</button></div>`:''}
+ ${S.goals.length?S.goals.map(g=>{const p=prog(g),c=AREAS[g.area][0];const hs=S.habits.filter(h=>h.goalId==g.id);
+ return `<div class="card"><div class="row">${ring(p,c)}<div style="flex:1"><h3>${esc(g.title)}</h3><span class="tag" style="background:${c}">${AREAS[g.area][1]} ${g.area}</span>${g.due?` <small class="sub">by ${esc(g.due)}</small>`:''}</div><button class="x" data-a="delgoal" data-v="${g.id}" aria-label="delete goal">✕</button></div>
+ ${g.why?`<p class="sub" style="margin-top:8px">Why: ${esc(g.why)}</p>`:''}${p>=1?'<p style="margin-top:8px"><b>🎉 Goal complete. Take a moment to celebrate.</b></p>':''}
+ <h3 style="font-size:15px;margin-top:12px">Steps</h3>${g.steps.map(s=>`<div class="item ${s.done?'done':''}">${chk(s.done,'step',s.id,g.id)}<span>${esc(s.t)}</span><button class="x" data-a="delstep" data-v="${s.id}" data-g="${g.id}" aria-label="delete step">✕</button></div>`).join('')}
+ <div class="mini"><input id="ns-${g.id}" placeholder="Add a small step"><button class="btn alt" style="margin:0" data-a="addstep" data-v="${g.id}">Add</button></div>
+ <h3 style="font-size:15px;margin-top:12px">Daily habits for this goal</h3>${hs.map(h=>`<div class="item"><span>${esc(h.title)}</span><small class="sub">${Math.round(rate(h)*100)}% last 30 days</small></div>`).join('')}
+ <div class="mini"><input id="nh-${g.id}" placeholder="Add a daily habit"><button class="btn alt" style="margin:0" data-a="addhabit" data-v="${g.id}">Add</button></div></div>`}).join(''):'<div class="card"><p>No goals yet. Choose one thing you want in the next 90 days, then break it into steps small enough to finish in 20 minutes.</p></div>'}`},
+
+habits(){return `<h2 style="margin-bottom:12px">Habits</h2><div class="card">${S.habits.length?S.habits.map(h=>`<div class="item">${chk(h.log[dstr()],'habit',h.id)}<span>${esc(h.title)}<div class="dots" aria-label="last 7 days">${[6,5,4,3,2,1,0].map(i=>`<i class="${h.log[ago(i)]?'on':''}"></i>`).join('')}</div></span><small class="sub">${streak(h)}d</small><button class="x" data-a="delhabit" data-v="${h.id}" aria-label="delete habit">✕</button></div>`).join(''):'<p class="sub">Nothing here yet.</p>'}</div>
+ <div class="card"><h3>New habit</h3><input id="hn" placeholder="After I ___, I will ___ (make it tiny)"><select id="hg"><option value="">Not linked to a goal</option>${S.goals.map(g=>`<option value="${g.id}">${esc(g.title)}</option>`).join('')}</select><button class="btn" data-a="addhabit" data-v="">Add habit</button></div>`},
+
+insights(){const days=[...Array(14)].map((_,i)=>S.days[ago(13-i)]);const entries=Object.values(S.days).filter(d=>d.reflect||d.win||d.lesson||(d.g||[]).some(Boolean)).length;
+ const best=S.habits.reduce((a,h)=>Math.max(a,streak(h)),0);
+ return `<h2 style="margin-bottom:12px">Insights</h2><div class="card row sp"><div><h3>${entries}</h3><span class="sub">days journaled</span></div><div><h3>${best}</h3><span class="sub">best habit streak</span></div><div><h3>${S.goals.filter(g=>prog(g)>=1).length}</h3><span class="sub">goals finished</span></div></div>
+ <div class="card"><h3>Mood, last 14 days</h3><div class="bars">${days.map(d=>`<i style="height:${d&&d.mood?d.mood*20:4}%;opacity:${d&&d.mood?.9:.25}" title="${d&&d.mood?MOODS[d.mood-1]:'no entry'}"></i>`).join('')}</div></div>
+ <div class="card"><h3>Your life wheel</h3><p class="sub">Average progress by area. Gaps show where attention could go next.</p>${Object.keys(AREAS).map(a=>{const gs=S.goals.filter(g=>g.area==a),p=gs.length?gs.reduce((s,g)=>s+prog(g),0)/gs.length:0;return `<div style="margin-top:10px">${AREAS[a][1]} ${a} <small class="sub">${gs.length?gs.length+' goal'+(gs.length>1?'s':''):'no goals'}</small><div class="bar"><b style="width:${p*100}%;background:${AREAS[a][0]}"></b></div></div>`}).join('')}</div>
+ <div class="card"><h3>Your data is yours</h3><p class="sub">Everything lives in one file, ${FILE}, in your own Google Drive. You can download a copy any time.</p><button class="btn alt" data-a="export">Download my data</button></div>`}
+};
+
+function render(){$('#app').innerHTML=views[V]();
+ $('#nav').innerHTML=[['today','🌅','Today'],['goals','🎯','Goals'],['habits','🔁','Habits'],['insights','📈','Insights']].map(([k,i,l])=>`<button class="${V==k?'on':''}" data-a="tab" data-v="${k}"><span>${i}</span>${l}</button>`).join('')}
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v,g=b.dataset.g,val=id=>($('#'+id)||{}).value||'';
+ if(a=='connect'){if(CLIENT_ID[0]=='Y')return alert('Add your Google Client ID in the file first (see setup steps).');return connect()}
+ if(a=='tab'){V=v;scrollTo(0,0)}
+ else if(a=='mood')D().mood=+v;else if(a=='energy')D().energy=+v;
+ else if(a=='habit'){const h=S.habits.find(x=>x.id==v),k=dstr();h.log[k]?delete h.log[k]:h.log[k]=1}
+ else if(a=='step'){const s=S.goals.find(x=>x.id==g).steps.find(x=>x.id==v);s.done=!s.done}
+ else if(a=='newgoal')FORM=!FORM;
+ else if(a=='addgoal'){if(!val('gt').trim())return;S.goals.push({id:uid(),title:val('gt').trim(),area:val('ga'),why:val('gw').trim(),due:val('gd'),steps:[]});FORM=false}
+ else if(a=='addstep'){const t=val('ns-'+v).trim();if(!t)return;S.goals.find(x=>x.id==v).steps.push({id:uid(),t,done:false})}
+ else if(a=='addhabit'){const t=(v?val('nh-'+v):val('hn')).trim();if(!t)return;S.habits.push({id:uid(),title:t,goalId:v||val('hg'),created:dstr(),log:{}})}
+ else if(a=='delgoal'){if(!confirm('Delete this goal and its steps?'))return;S.goals=S.goals.filter(x=>x.id!=v);S.habits.forEach(h=>{if(h.goalId==v)h.goalId=''})}
+ else if(a=='delstep'){const G=S.goals.find(x=>x.id==g);G.steps=G.steps.filter(x=>x.id!=v)}
+ else if(a=='delhabit'){if(!confirm('Delete this habit?'))return;S.habits=S.habits.filter(x=>x.id!=v)}
+ else if(a=='export'){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));l.download=FILE;l.click();return}
+ save();render()});
+document.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const d=D();if(/^g\d$/.test(k))d.g[+k[1]]=e.target.value;else d[k]=e.target.value;save()});
+render();setStat('Saved on this device');
+</script>
+</body>
+</html>
