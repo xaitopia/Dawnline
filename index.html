@@ -66,12 +66,13 @@ nav button span{display:block;font-size:20px}nav button.on{color:var(--tx);backg
 <header><div class="logo">Dawn<i>line</i></div><button class="pill" id="conn" data-a="connect">Connect Google Drive</button></header>
 <div class="stat" id="stat"></div>
 <main id="app"></main>
+<footer style="text-align:center;padding:4px 16px 20px;font-size:13px;color:var(--mut)">Dawnline is a free self-development journal. Your entries stay in your own Google Drive. · <a href="/privacy.html" style="color:var(--mut)">Privacy Policy</a></footer>
 <nav id="nav"></nav>
 <script src="https://accounts.google.com/gsi/client" async defer onload="gisReady()"></script>
 <script>
 // 1) Paste your Google OAuth Web Client ID here (see setup steps).
 const CLIENT_ID='1011591255498-ujqdk5unugi22k9klfm87r9n5rfbr7os.apps.googleusercontent.com';
-const FILE='dawnline-data.json',FOLDER='Dawnline';
+const FILE='dawnline-data.json',FOLDER='Dawnline',CALENDAR=false; // set true only after Google approves the calendar scope
 const AREAS={Health:['#5fd18a','🌿'],Mind:['#7aa7ff','🧠'],Career:['#ffb35c','🚀'],Money:['#e6c35c','💰'],Relationships:['#f08fa6','💞'],Purpose:['#b794f6','🧭'],Joy:['#4fd1c5','☀️']};
 const MOODS=['😞','😕','😐','🙂','😄'];
 // One rotating prompt per weekday, drawn from evidence-based practices.
@@ -146,7 +147,7 @@ async function loadEv(day){if(!ctok||evp.has(day))return;evp.add(day);
 async function addEvent(ev){if(!ctok)return alert('Connect Google Calendar first (Today tab).');
  const r=await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events',{method:'POST',headers:{Authorization:'Bearer '+ctok,'Content-Type':'application/json'},body:JSON.stringify(ev)});
  alert(r.ok?'Added to your Google Calendar.':'Could not add it. Try connecting Google Calendar again.')}
-function sched(){if(!ctok)return `<div class="card"><h3>Your calendar</h3><p class="sub">See each day’s events beside your journal, and add goal deadlines to your calendar.</p><button class="btn alt" data-a="calconn">Connect Google Calendar</button></div>`;
+function sched(){if(!CALENDAR)return '';if(!ctok)return `<div class="card"><h3>Your calendar</h3><p class="sub">See each day’s events beside your journal, and add goal deadlines to your calendar.</p><button class="btn alt" data-a="calconn">Connect Google Calendar</button></div>`;
  const e=EV[SEL];return `<div class="card"><h3>Your schedule</h3>${e===undefined?'<p class="sub">Loading…</p>':e.length?e.map(x=>`<div class="ev"><small>${esc(x.t)}</small><span>${esc(x.s)}</span></div>`).join(''):'<p class="sub">Nothing scheduled. Room to breathe.</p>'}<button class="btn alt" data-a="remind">Add a daily 8pm reflection reminder</button></div>`}
 function cal(){const t=dstr(),dt=new Date(SEL+'T12:00:00');
  const n=Math.max(60,Math.round((new Date(t+'T12:00:00')-dt)/864e5)+1);let c='';
@@ -163,7 +164,7 @@ function connect(){if(!window.google)return alert('Google sign-in is still loadi
   try{await pull();render();setStat('Saved to your Google Drive ✓')}catch(e){setStat('Could not reach Drive.')}
   setTimeout(()=>client.requestAccessToken({prompt:''}),3300000)}});
  client.requestAccessToken({prompt:''})}
-function gisReady(){try{if(localStorage.getItem('dlc'))connect();if(localStorage.getItem('dlcal'))calconn()}catch(e){}}
+function gisReady(){try{if(localStorage.getItem('dlc'))connect();if(CALENDAR&&localStorage.getItem('dlcal'))calconn()}catch(e){}}
 
 /* ---------- ui pieces ---------- */
 function ring(p,c,sz=58){return `<svg width="${sz}" height="${sz}" viewBox="0 0 56 56" role="img" aria-label="${Math.round(p*100)} percent"><circle cx="28" cy="28" r="22" fill="none" stroke="var(--line)" stroke-width="6"/><circle cx="28" cy="28" r="22" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${138.2*p} 138.2" transform="rotate(-90 28 28)"/><text x="28" y="32" text-anchor="middle" font-size="12" font-weight="700" fill="var(--tx)">${Math.round(p*100)}%</text></svg>`}
@@ -190,7 +191,7 @@ goals(){return `<div class="row sp" style="margin-bottom:12px"><h2>Goals</h2><bu
  ${S.goals.length?S.goals.map(g=>{const p=prog(g),c=AREAS[g.area][0];const hs=S.habits.filter(h=>h.goalId==g.id);
  return `<div class="card"><div class="row">${ring(p,c)}<div style="flex:1"><h3>${esc(g.title)}</h3><span class="tag" style="background:${c}">${AREAS[g.area][1]} ${g.area}</span>${g.due?` <small class="sub">by ${esc(g.due)}</small>`:''}</div><button class="x" data-a="delgoal" data-v="${g.id}" aria-label="delete goal">✕</button></div>
  ${g.why?`<p class="sub" style="margin-top:8px">Why: ${esc(g.why)}</p>`:''}${p>=1?'<p style="margin-top:8px"><b>🎉 Goal complete. Take a moment to celebrate.</b></p>':''}
- ${g.due?`<button class="btn alt" style="margin-top:8px" data-a="goalcal" data-v="${g.id}">Add deadline to calendar</button>`:''}<h3 style="font-size:15px;margin-top:12px">Steps</h3>${g.steps.map(s=>`<div class="item ${s.done?'done':''}">${chk(s.done,'step',s.id,g.id)}<span>${esc(s.t)}</span><button class="x" data-a="delstep" data-v="${s.id}" data-g="${g.id}" aria-label="delete step">✕</button></div>`).join('')}
+ ${g.due&&CALENDAR?`<button class="btn alt" style="margin-top:8px" data-a="goalcal" data-v="${g.id}">Add deadline to calendar</button>`:''}<h3 style="font-size:15px;margin-top:12px">Steps</h3>${g.steps.map(s=>`<div class="item ${s.done?'done':''}">${chk(s.done,'step',s.id,g.id)}<span>${esc(s.t)}</span><button class="x" data-a="delstep" data-v="${s.id}" data-g="${g.id}" aria-label="delete step">✕</button></div>`).join('')}
  <div class="mini"><input id="ns-${g.id}" placeholder="Add a small step"><button class="btn alt" style="margin:0" data-a="addstep" data-v="${g.id}">Add</button></div>
  <h3 style="font-size:15px;margin-top:12px">Daily habits for this goal</h3>${hs.map(h=>`<div class="item"><span>${esc(h.title)}</span><small class="sub">${Math.round(rate(h)*100)}% last 30 days</small></div>`).join('')}
  <div class="mini"><input id="nh-${g.id}" placeholder="Add a daily habit"><button class="btn alt" style="margin:0" data-a="addhabit" data-v="${g.id}">Add</button></div></div>`}).join(''):'<div class="card"><p>No goals yet. Choose one thing you want in the next 90 days, then break it into steps small enough to finish in 20 minutes.</p></div>'}`},
