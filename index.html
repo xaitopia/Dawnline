@@ -53,6 +53,13 @@ nav button span{display:block;font-size:20px}nav button.on{color:var(--tx);backg
 .cal .g button.td{border:1px solid var(--dawn)}.cal .g button.sel{background:var(--dawn);color:#1a1405}
 .cal .g button:disabled{opacity:.3;cursor:default}
 .ev{display:flex;gap:10px;padding:5px 0;font-size:14px}.ev small{color:var(--mut);min-width:68px}
+.strip{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0 6px;margin:-4px 0 8px}
+.strip h3{font-size:16px}
+.dcs{display:flex;gap:8px;overflow-x:auto;padding:8px 2px;position:relative;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.dc{flex:none;width:58px;border:1px solid var(--line);background:var(--card);color:var(--tx);border-radius:14px;padding:8px 0;cursor:pointer;display:flex;flex-direction:column;align-items:center;font-family:Figtree;scroll-snap-align:center;position:relative}
+.dc small,.dc em{font-size:11px;color:var(--mut);font-style:normal}.dc b{font:700 20px 'Bricolage Grotesque',sans-serif}
+.dc.sel{background:var(--dawn);border-color:var(--dawn)}.dc.sel small,.dc.sel em,.dc.sel b{color:#1a1405}
+.dc.has::after{content:'';position:absolute;top:6px;right:7px;width:6px;height:6px;border-radius:50%;background:var(--sea)}
 </style>
 </head>
 <body>
@@ -125,7 +132,7 @@ async function pull(){await ensureFolder();fileMap={};let pt='';
 async function push(){if(!tok)return;try{if(!folderId)await ensureFolder();
  for(const k of [...dirty]){const d={...S.days[k]};delete d.fromDrive;fileMap[k+'.json']=await upsert(k+'.json',d,fileMap[k+'.json']);dirty.delete(k)}
  coreId=await upsert(FILE,{goals:S.goals,habits:S.habits,updated:S.updated},coreId);fileMap[FILE]=coreId;
- setStat('Saved to your Google Drive ✓')}catch(e){setStat('Sync failed. Your entries are safe on this device and will retry.')}}
+ setStat('Saved to your Google Drive ✓');return true}catch(e){setStat('Sync failed. Your entries are safe on this device and will retry.');return false}}
 /* ---------- Google Calendar (optional, separate consent) ---------- */
 function calconn(){if(!window.google)return alert('Google sign-in is still loading.');
  cclient=cclient||google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:'https://www.googleapis.com/auth/calendar.events',callback:r=>{if(r.error)return;ctok=r.access_token;localStorage.setItem('dlcal','1');EV={};evp.clear();render()}});
@@ -141,16 +148,22 @@ async function addEvent(ev){if(!ctok)return alert('Connect Google Calendar first
  alert(r.ok?'Added to your Google Calendar.':'Could not add it. Try connecting Google Calendar again.')}
 function sched(){if(!ctok)return `<div class="card"><h3>Your calendar</h3><p class="sub">See each day’s events beside your journal, and add goal deadlines to your calendar.</p><button class="btn alt" data-a="calconn">Connect Google Calendar</button></div>`;
  const e=EV[SEL];return `<div class="card"><h3>Your schedule</h3>${e===undefined?'<p class="sub">Loading…</p>':e.length?e.map(x=>`<div class="ev"><small>${esc(x.t)}</small><span>${esc(x.s)}</span></div>`).join(''):'<p class="sub">Nothing scheduled. Room to breathe.</p>'}<button class="btn alt" data-a="remind">Add a daily 8pm reflection reminder</button></div>`}
-function cal(){const y=CM.getFullYear(),m=CM.getMonth(),first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate(),t=dstr();let c='<i></i>'.repeat(first);
- for(let d=1;d<=n;d++){const k=y+'-'+String(m+1).padStart(2,'0')+'-'+String(d).padStart(2,'0');c+=`<button class="${hasE(k)?'has ':''}${k==t?'td ':''}${k==SEL?'sel':''}" ${k>t?'disabled':''} data-a="day" data-v="${k}" aria-label="${k}">${d}</button>`}
- return `<div class="card cal"><div class="hd"><button class="pill" data-a="mo" data-v="-1" aria-label="previous month">‹</button><h3>${CM.toLocaleString(undefined,{month:'long',year:'numeric'})}</h3><button class="pill" data-a="mo" data-v="1" aria-label="next month">›</button></div><div class="g">${'SMTWTFS'.split('').map(x=>`<b>${x}</b>`).join('')}${c}</div></div>`}
+function cal(){const t=dstr(),dt=new Date(SEL+'T12:00:00');
+ const n=Math.max(60,Math.round((new Date(t+'T12:00:00')-dt)/864e5)+1);let c='';
+ for(let i=n-1;i>=0;i--){const k=ago(i),d=new Date(k+'T12:00:00');c+=`<button class="dc ${k==SEL?'sel':''} ${hasE(k)?'has':''}" data-a="day" data-v="${k}" ${k==SEL?'id="selday"':''} aria-label="${k}"><small>${i==0?'Today':d.toLocaleDateString(undefined,{weekday:'short'})}</small><b>${d.getDate()}</b><em>${d.toLocaleDateString(undefined,{month:'short'})}</em></button>`}
+ return `<div class="strip"><div class="row sp"><h3>${dt.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</h3><input id="jd" type="date" max="${t}" value="${SEL}" aria-label="Jump to a date" style="width:auto;margin:0"></div><div class="dcs" id="dcs">${c}</div></div>`}
+async function commit(){touch();S.updated=Date.now();localStorage.setItem('dl',JSON.stringify(S));clearTimeout(timer);
+ if(!tok){setStat('Saved on this device. Connect Google Drive to save it there too.');return flash('Saved on this device')}
+ setStat('Saving to Drive…');const ok=await push();flash(ok?'Saved to your Drive ✓':'Saved on device. Drive sync failed')}
+function flash(t){const b=$('[data-a=commit]');if(!b)return;const o=b.dataset.t;b.textContent=t;setTimeout(()=>{if(b.isConnected)b.textContent=o},2200)}
+
 function connect(){if(!window.google)return alert('Google sign-in is still loading. Try again in a moment.');
  client=client||google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:'https://www.googleapis.com/auth/drive.file',
  callback:async r=>{if(r.error)return setStat('Not connected.');tok=r.access_token;localStorage.setItem('dlc','1');setStat('Connecting…');
   try{await pull();render();setStat('Saved to your Google Drive ✓')}catch(e){setStat('Could not reach Drive.')}
   setTimeout(()=>client.requestAccessToken({prompt:''}),3300000)}});
  client.requestAccessToken({prompt:''})}
-function gisReady(){if(CLIENT_ID[0]=='Y')return;try{if(localStorage.getItem('dlc'))connect();if(localStorage.getItem('dlcal'))calconn()}catch(e){}}
+function gisReady(){try{if(localStorage.getItem('dlc'))connect();if(localStorage.getItem('dlcal'))calconn()}catch(e){}}
 
 /* ---------- ui pieces ---------- */
 function ring(p,c,sz=58){return `<svg width="${sz}" height="${sz}" viewBox="0 0 56 56" role="img" aria-label="${Math.round(p*100)} percent"><circle cx="28" cy="28" r="22" fill="none" stroke="var(--line)" stroke-width="6"/><circle cx="28" cy="28" r="22" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${138.2*p} 138.2" transform="rotate(-90 28 28)"/><text x="28" y="32" text-anchor="middle" font-size="12" font-weight="700" fill="var(--tx)">${Math.round(p*100)}%</text></svg>`}
@@ -170,7 +183,7 @@ today(){const d=D(),t=new Date(),dt=new Date(SEL+'T12:00:00'),pr=PROMPTS[dt.getD
  <div class="card"><h3>Habits</h3>${S.habits.length?S.habits.map(x=>`<div class="item ${x.log[SEL]?'done':''}">${chk(x.log[SEL],'habit',x.id)}<span>${esc(x.title)}</span><small class="sub">${streak(x)} day streak</small></div>`).join(''):'<p class="sub">No habits yet. Start with one that takes under two minutes. Tiny habits survive bad days.</p>'}</div>
  <div class="card"><h3>Next small steps</h3>${next.length?next.map(({g,s})=>`<div class="item">${chk(0,'step',s.id,g.id)}<span>${esc(s.t)}<br><small class="sub">${esc(g.title)}</small></span></div>`).join(''):'<p class="sub">Create a goal with steps and its next step shows up here.</p>'}</div>
  <div class="card"><h3>Three good things</h3><p class="sub">Noticing what went right trains attention toward what is working.</p>${[0,1,2].map(i=>`<input data-k="g${i}" placeholder="${i+1}." value="${esc(d.g[i])}">`).join('')}</div>
- <div class="card"><h3>Evening review</h3><input data-k="win" placeholder="One win today, however small" value="${esc(d.win)}"><input data-k="lesson" placeholder="One thing I learned or would do differently" value="${esc(d.lesson)}"></div>`},
+ <div class="card"><h3>Evening review</h3><input data-k="win" placeholder="One win today, however small" value="${esc(d.win)}"><input data-k="lesson" placeholder="One thing I learned or would do differently" value="${esc(d.lesson)}"></div><button class="btn" style="width:100%;font-size:17px;padding:14px" data-a="commit" data-t="Save ${isT?'today’s':'this day’s'} entry">Save ${isT?'today’s':'this day’s'} entry</button>`},
 
 goals(){return `<div class="row sp" style="margin-bottom:12px"><h2>Goals</h2><button class="btn" style="margin:0" data-a="newgoal">${FORM?'Close':'New goal'}</button></div>
  ${FORM?`<div class="card"><h3>Start a goal</h3><input id="gt" placeholder="What do you want? Be specific."><select id="ga">${Object.keys(AREAS).map(a=>`<option>${a}</option>`).join('')}</select><input id="gw" placeholder="Why does this matter to you?"><input id="gd" type="date" aria-label="Target date"><button class="btn" data-a="addgoal">Save goal</button></div>`:''}
@@ -193,7 +206,7 @@ insights(){const days=[...Array(14)].map((_,i)=>S.days[ago(13-i)]);const entries
  <div class="card"><h3>Your data is yours</h3><p class="sub">Your entries live in a “${FOLDER}” folder in your own Google Drive, one file per day. You can download a copy any time.</p><button class="btn alt" data-a="export">Download my data</button></div>`}
 };
 
-function render(){$('#app').innerHTML=views[V]();if(V=='today')setTimeout(()=>loadEv(SEL),0);
+function render(){$('#app').innerHTML=views[V]();if(V=='today')setTimeout(()=>{loadEv(SEL);const c=$('#dcs'),e=$('#selday');if(c&&e)c.scrollLeft=e.offsetLeft-c.clientWidth/2+e.offsetWidth/2},0);
  $('#nav').innerHTML=[['today','🌅','Today'],['goals','🎯','Goals'],['habits','🔁','Habits'],['insights','📈','Insights']].map(([k,i,l])=>`<button class="${V==k?'on':''}" data-a="tab" data-v="${k}"><span>${i}</span>${l}</button>`).join('')}
 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v,g=b.dataset.g,val=id=>($('#'+id)||{}).value||'';
@@ -203,6 +216,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  else if(a=='day'){SEL=v;render();loadDay(v).then(render);return}
  else if(a=='mo'){CM.setMonth(CM.getMonth()+ +v);render();loadMonth().then(render);return}
  else if(a=='calconn')return calconn();
+ else if(a=='commit')return commit();
  else if(a=='goalcal'){const G2=S.goals.find(x=>x.id==v),nx=new Date(G2.due+'T12:00:00');nx.setDate(nx.getDate()+1);return addEvent({summary:'🎯 '+G2.title,start:{date:G2.due},end:{date:dstr(nx)}})}
  else if(a=='remind'){const tz=Intl.DateTimeFormat().resolvedOptions().timeZone,k=dstr();return addEvent({summary:'🌅 Dawnline reflection',start:{dateTime:k+'T20:00:00',timeZone:tz},end:{dateTime:k+'T20:15:00',timeZone:tz},recurrence:['RRULE:FREQ=DAILY']})}
  else if(a=='habit'){const h=S.habits.find(x=>x.id==v),k=SEL;h.log[k]?delete h.log[k]:h.log[k]=1}
@@ -217,6 +231,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  else if(a=='export'){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));l.download=FILE;l.click();return}
  save();render()});
 document.addEventListener('input',e=>{const k=e.target.dataset.k;if(!k)return;const d=D();if(/^g\d$/.test(k))d.g[+k[1]]=e.target.value;else d[k]=e.target.value;touch();save()});
+document.addEventListener('change',e=>{if(e.target.id=='jd'&&e.target.value&&e.target.value<=dstr()){SEL=e.target.value;render();loadDay(SEL).then(render)}});
 render();setStat('Saved on this device');
 </script>
 </body>
